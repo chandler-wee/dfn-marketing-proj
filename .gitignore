@@ -1,0 +1,13 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# 대용량 데이터 (필요시 주석 해제)
+# data/*.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Kiro 개인 설정은 제외하지 않음 (.kiro/settings/는 팀 공유)

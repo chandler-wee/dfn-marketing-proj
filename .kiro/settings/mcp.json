@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "data-exploration": {
+      "command": "uvx",
+      "args": [
+        "mcp-server-ds"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
