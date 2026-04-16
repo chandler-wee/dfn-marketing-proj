@@ -7,6 +7,20 @@
       ],
       "disabled": false,
       "autoApprove": []
+    },
+    "google-sheets": {
+      "command": "/Users/chandler/.local/bin/uvx",
+      "args": [
+        "mcp-google-sheets@latest",
+        "--include-tools",
+        "get_sheet_data,update_cells,list_spreadsheets,list_sheets,create_sheet,get_multiple_sheet_data"
+      ],
+      "env": {
+        "SERVICE_ACCOUNT_PATH": "/Users/chandler/Downloads/디파이너리 마케팅 프로젝트 /Mkt Brain Project.json",
+        "DRIVE_FOLDER_ID": "0ALg20d-apuL5Uk9PVA"
+      },
+      "disabled": false,
+      "autoApprove": []
     }
   }
 }
