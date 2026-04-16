@@ -113,17 +113,13 @@ done <<< "$CHANGED_FILES"
 
 # ─── 알림 메시지 생성 ───
 
-build_message() {
-  local msg=""
-  msg+="📢 *마케팅 브레인 업데이트*\n\n"
-  msg+="💬 ${COMMIT_MESSAGE:-업데이트 내용 없음}\n\n"
-  msg+="📁 영역: ${TYPE_LABELS}\n"
-  msg+="👤 작성자: @${COMMIT_AUTHOR:-알 수 없음}\n"
-  msg+="🔗 <${COMMIT_URL:-#}|상세 보기>"
-  echo "$msg"
-}
+COMMIT_MSG_SAFE="${COMMIT_MESSAGE:-업데이트 내용 없음}"
+COMMIT_URL_SAFE="${COMMIT_URL:-#}"
+COMMIT_AUTHOR_SAFE="${COMMIT_AUTHOR:-알 수 없음}"
 
-MESSAGE=$(build_message)
+# 줄바꿈을 포함한 실제 텍스트 생성
+MESSAGE=$(printf '📢 *마케팅 브레인 업데이트*\n\n💬 %s\n\n📁 영역: %s\n👤 작성자: @%s\n🔗 <%s|상세 보기>' \
+  "$COMMIT_MSG_SAFE" "$TYPE_LABELS" "$COMMIT_AUTHOR_SAFE" "$COMMIT_URL_SAFE")
 
 # ─── Slack API 호출 (재시도 포함) ───
 
@@ -137,7 +133,7 @@ send_slack_dm() {
   payload=$(jq -n \
     --arg channel "$user_id" \
     --arg text "$MESSAGE" \
-    '{channel: $channel, text: $text}')
+    '{channel: $channel, text: $text, mrkdwn: true}')
 
   local attempt=0
   while (( attempt < MAX_RETRIES )); do
