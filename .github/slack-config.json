@@ -1,0 +1,24 @@
+{
+  "team_members": [
+    {
+      "name": "팀원1",
+      "slack_user_id": "U02SNFBR212",
+      "notify_on": ["analysis", "data", "definitions", "requirements"]
+    },
+    {
+      "name": "팀원2",
+      "slack_user_id": "U07UJCP1HHS",
+      "notify_on": ["analysis", "data", "definitions", "requirements"]
+    },
+    {
+      "name": "팀원3",
+      "slack_user_id": "U0ZZZZZZZ",
+      "notify_on": ["analysis", "definitions", "requirements"]
+    }
+  ],
+  "notification_defaults": {
+    "enabled": true,
+    "include_commit_link": true,
+    "include_file_summary": true
+  }
+}
