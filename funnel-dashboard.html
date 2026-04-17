@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>디파이너리 콘텐츠 퍼널 대시보드</title>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* ===== CSS Reset & Variables — Toss Style ===== */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --color-blue: #3182f6;
+            --color-blue-light: #e8f3ff;
+            --color-bg: #f7f8fa;
+            --color-surface: #ffffff;
+            --color-text: #191f28;
+            --color-text-secondary: #8b95a1;
+            --color-text-tertiary: #b0b8c1;
+            --color-border: #e5e8eb;
+            --color-fill: #f2f4f6;
+
+            --gap-sm: 12px;
+            --gap-md: 20px;
+            --gap-lg: 32px;
+            --radius: 16px;
+            --radius-sm: 10px;
+        }
+
+        html { font-size: 15px; scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Pretendard', 'Noto Sans KR', sans-serif;
+            background: var(--color-bg);
+            color: var(--color-text);
+            line-height: 1.65;
+            min-height: 100vh;
+        }
+
+        /* ===== Header ===== */
+        #dashboard-header {
+            background: var(--color-surface);
+            text-align: center;
+            padding: 56px 24px 48px;
+            border-bottom: 1px solid var(--color-border);
+        }
+        #dashboard-header .header-label { font-size: 0.8rem; font-weight: 600; color: var(--color-blue); margin-bottom: 14px; }
+        #dashboard-header h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.04em; margin-bottom: 8px; }
+        #dashboard-header .header-sub { font-size: 0.88rem; color: var(--color-text-secondary); font-weight: 400; }
+
+        main { max-width: 1200px; margin: 0 auto; padding: var(--gap-lg) var(--gap-md); display: flex; flex-direction: column; gap: var(--gap-lg); }
+
+        /* ===== Summary Cards ===== */
+        #summary-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--gap-sm); }
+        .summary-card {
+            background: var(--color-surface); border-radius: var(--radius); padding: 22px 20px;
+            border: 1px solid var(--color-border); transition: all 0.2s ease; cursor: pointer;
+        }
+        .summary-card:hover { border-color: #d1d5db; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+        .summary-card.active { border-color: var(--color-blue); background: var(--color-blue-light); }
+        .summary-card .card-title { font-size: 0.78rem; font-weight: 600; color: var(--color-text-secondary); margin-bottom: 8px; }
+        .summary-card .card-count { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; }
+        .summary-card .card-meta { font-size: 0.76rem; color: var(--color-text-tertiary); margin-top: 6px; }
+
+        /* ===== Charts ===== */
+        #charts-area { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--gap-md); }
+        #charts-area > div { background: var(--color-surface); border-radius: var(--radius); padding: 24px; border: 1px solid var(--color-border); }
+
+        /* ===== Gap Analysis ===== */
+        #gap-analysis-panel { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-md); background: var(--color-surface); border-radius: var(--radius); padding: 28px; border: 1px solid var(--color-border); }
+        #gap-chart { display: flex; align-items: center; justify-content: center; }
+        #gap-details { display: flex; flex-direction: column; gap: 10px; }
+        #gap-details .score-badge { font-size: 2.2rem; font-weight: 800; text-align: center; padding: 16px; border-radius: var(--radius-sm); background: var(--color-fill); letter-spacing: -0.02em; }
+        .severity-critical { color: #191f28; }
+        .severity-warning  { color: #8b95a1; }
+        .severity-ok       { color: var(--color-blue); }
+        .gap-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--color-fill); font-size: 0.85rem; font-weight: 500; }
+
+        /* ===== Content Table ===== */
+        #content-table-area { background: var(--color-surface); border-radius: var(--radius); padding: 28px; border: 1px solid var(--color-border); overflow-x: auto; }
+        #table-controls { display: flex; flex-direction: column; margin-bottom: 16px; }
+        #content-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        #content-table thead th { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--color-border); color: var(--color-text-secondary); font-weight: 600; font-size: 0.78rem; white-space: nowrap; cursor: pointer; user-select: none; }
+        #content-table thead th:hover { color: var(--color-text); }
+        #content-table tbody tr { transition: background 0.12s; }
+        #content-table tbody tr:hover { background: var(--color-fill); }
+        #content-table tbody td { padding: 12px 14px; border-bottom: 1px solid var(--color-fill); vertical-align: middle; }
+
+        .funnel-badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 0.73rem; font-weight: 600; background: var(--color-fill); color: var(--color-text); }
+
+        /* ===== Toast ===== */
+        #toast-container { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 9999; }
+        .toast { background: var(--color-text); color: #fff; padding: 14px 22px; border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,0.12); animation: toastIn 0.25s ease; }
+        .toast.error { background: #191f28; }
+        .toast.success { background: var(--color-blue); }
+        @keyframes toastIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* ===== Utility ===== */
+        .section-title { font-size: 1.05rem; font-weight: 700; color: var(--color-text); }
+        .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border: none; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+        .btn-primary { background: var(--color-blue); color: #fff; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-ghost { background: transparent; color: var(--color-text-secondary); border: 1px solid var(--color-border); }
+        .btn-ghost:hover { background: var(--color-fill); }
+
+        /* ===== Funnel Definitions ===== */
+        #funnel-definitions { background: var(--color-surface); border-radius: var(--radius); padding: 28px; border: 1px solid var(--color-border); }
+        .funnel-def-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--gap-sm); margin-top: 16px; }
+        .funnel-def-item { padding: 18px 16px; border-radius: var(--radius-sm); background: var(--color-fill); border: none; }
+        .funnel-def-item .def-stage { font-weight: 700; font-size: 0.9rem; margin-bottom: 6px; }
+        .funnel-def-item .def-audience { font-size: 0.78rem; color: var(--color-text-secondary); margin-bottom: 8px; font-weight: 500; }
+        .funnel-def-item .def-desc { font-size: 0.78rem; color: var(--color-text-secondary); line-height: 1.55; }
+
+        /* ===== Filter Tabs ===== */
+        .filter-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+        .filter-tab { padding: 7px 16px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all 0.15s; color: var(--color-text-secondary); }
+        .filter-tab:hover { background: var(--color-fill); color: var(--color-text); }
+        .filter-tab.active { color: #fff; border-color: transparent; background: var(--color-text); }
+        .filter-count { display: inline-block; background: rgba(255,255,255,0.2); padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; margin-left: 4px; }
+
+        /* ===== Responsive ===== */
+        @media (max-width: 1024px) {
+            #summary-cards { grid-template-columns: repeat(3, 1fr); }
+            #charts-area, #gap-analysis-panel { grid-template-columns: 1fr; }
+            .funnel-def-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (max-width: 768px) {
+            #summary-cards, .funnel-def-grid { grid-template-columns: repeat(2, 1fr); }
+            main { padding: var(--gap-md) var(--gap-sm); gap: var(--gap-md); }
+            #dashboard-header { padding: 32px 16px 28px; }
+            #dashboard-header h1 { font-size: 1.3rem; }
+            #content-table { font-size: 0.78rem; }
+            #charts-area > div, #gap-analysis-panel, #content-table-area, #funnel-definitions { padding: 18px; }
+            .summary-card { padding: 16px; }
+            .summary-card .card-count { font-size: 1.3rem; }
+        }
+        @media (max-width: 480px) {
+            #summary-cards, .funnel-def-grid { grid-template-columns: 1fr; }
+            main { padding: var(--gap-sm) 8px; gap: var(--gap-sm); }
+            #dashboard-header { padding: 24px 12px 20px; }
+            #charts-area > div, #gap-analysis-panel, #content-table-area, #funnel-definitions { padding: 14px; }
+            .summary-card { padding: 14px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 헤더 -->
+    <header id="dashboard-header">
+        <div class="header-label">콘텐츠 퍼널 분석</div>
+        <h1>디파이너리 콘텐츠 퍼널 대시보드</h1>
+        <div class="header-sub">인지 → 고려 → 탐색 → 전환 → 유지 · 콘텐츠를 마케팅 퍼널 단계별로 자동 분류하고 갭을 분석합니다</div>
+    </header>
+
+    <main>
+
+        <!-- 퍼널 요약 카드 영역 -->
+        <section id="summary-cards">
+            <!-- 퍼널별 요약 카드가 동적으로 렌더링됩니다 -->
+        </section>
+
+        <!-- 퍼널 단계 정의 -->
+        <section id="funnel-definitions">
+            <div class="section-title">퍼널 단계별 분류 기준</div>
+            <div class="funnel-def-grid" id="funnel-def-grid">
+                <!-- 동적으로 렌더링됩니다 -->
+            </div>
+        </section>
+
+        <!-- 차트 영역 -->
+        <section id="charts-area">
+            <div id="funnel-distribution-chart">
+                <canvas id="funnelBarChart"></canvas>
+            </div>
+            <div id="performance-chart">
+                <canvas id="performanceChart"></canvas>
+            </div>
+        </section>
+
+        <!-- 갭 분석 패널 -->
+        <section id="gap-analysis-panel">
+            <div id="gap-chart">
+                <canvas id="gapAnalysisChart"></canvas>
+            </div>
+            <div id="gap-details">
+                <!-- 균형 점수, severity 표시, 권고사항이 동적으로 렌더링됩니다 -->
+            </div>
+        </section>
+
+        <!-- 콘텐츠 테이블 영역 -->
+        <section id="content-table-area">
+            <div id="table-controls">
+                <!-- 필터 리셋 버튼 등 -->
+            </div>
+            <table id="content-table">
+                <thead>
+                    <tr>
+                        <th>제목</th>
+                        <th>퍼널 단계</th>
+                        <th>조회수</th>
+                        <th>방문자수</th>
+                        <th>참여도</th>
+                        <th>스크롤 깊이</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- 콘텐츠 행이 동적으로 렌더링됩니다 -->
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+    <!-- 토스트 메시지 컨테이너 -->
+    <div id="toast-container"></div>
+
+    <script>
+        function getEmbeddedContentData() {
+            return [
+                { title: '2025년 상반기 모바일 앱 순위 총정리', publishDate: '2025. 7. 9.', totalViews: 6471, totalVisitors: 5075, likes: 0, comments: 0, shares: 1, totalSessions: 5636, avgScrollDepth: 58.28, engagementRate: 0.02 },
+                { title: '2025년 마케터를 위한 AI 툴 추천과 활용법: 실전 마케팅 프롬프트 가이드', publishDate: '2025. 4. 22.', totalViews: 6349, totalVisitors: 4924, likes: 0, comments: 0, shares: 7, totalSessions: 5710, avgScrollDepth: 50.95, engagementRate: 0.11 },
+                { title: '마케팅 용어 완벽 정리! 취업·실무에서 꼭 필요한 마케팅 용어 모음집', publishDate: '2025. 3. 24.', totalViews: 6818, totalVisitors: 4918, likes: 0, comments: 0, shares: 8, totalSessions: 6103, avgScrollDepth: 65.43, engagementRate: 0.12 },
+                { title: '디파이너리 CRM의 첫 AI 에이전트 \'클레어\'가 합류합니다!', publishDate: '2025. 8. 4.', totalViews: 4939, totalVisitors: 3924, likes: 0, comments: 0, shares: 6, totalSessions: 4304, avgScrollDepth: 60.37, engagementRate: 0.12 },
+                { title: '딥링크란? 파이어베이스 다이나믹 링크 종료와 대체 솔루션', publishDate: '2025. 5. 28.', totalViews: 3740, totalVisitors: 2956, likes: 0, comments: 0, shares: 4, totalSessions: 3459, avgScrollDepth: 70, engagementRate: 0.11 },
+                { title: 'CRM이란 무엇일까? CRM 개념과 중요성', publishDate: '2025. 4. 4.', totalViews: 2607, totalVisitors: 2077, likes: 0, comments: 0, shares: 2, totalSessions: 2309, avgScrollDepth: 70.84, engagementRate: 0.08 },
+                { title: '연간계획을 준비하는 리더들을 위한 마케팅 전략: Core-Audience Marketing', publishDate: '2025. 1. 22.', totalViews: 2171, totalVisitors: 1781, likes: 0, comments: 0, shares: 0, totalSessions: 2006, avgScrollDepth: 72.56, engagementRate: 0 },
+                { title: 'MMP란? 광고 성과 측정 솔루션의 정의와 필요성 (Feat. Firebase Dynamic Links를 대체할 최적의 솔루션)', publishDate: '2025. 4. 4.', totalViews: 1739, totalVisitors: 1364, likes: 0, comments: 0, shares: 0, totalSessions: 1500, avgScrollDepth: 66.9, engagementRate: 0 },
+                { title: 'AI 에이전트가 바꿔 놓은 CRM 마케팅', publishDate: '2025. 11. 17.', totalViews: 1516, totalVisitors: 1250, likes: 0, comments: 0, shares: 6, totalSessions: 1322, avgScrollDepth: 78.32, engagementRate: 0.4 },
+                { title: 'CDP란? 고객 데이터 플랫폼의 정의와 핵심 기능', publishDate: '2025. 3. 17.', totalViews: 1494, totalVisitors: 1237, likes: 0, comments: 0, shares: 1, totalSessions: 1421, avgScrollDepth: 61.16, engagementRate: 0.07 },
+                { title: 'CRM이란? 성과 지표 분석부터 고객 여정 캠페인 전략까지 (2부)', publishDate: '2025. 5. 16.', totalViews: 1498, totalVisitors: 1182, likes: 0, comments: 0, shares: 1, totalSessions: 1320, avgScrollDepth: 65.46, engagementRate: 0.07 },
+                { title: 'CRM 마케팅 초보자 가이드 : VIP 고객을 만들어가는 과정', publishDate: '2025. 7. 2.', totalViews: 1501, totalVisitors: 1069, likes: 0, comments: 0, shares: 0, totalSessions: 1221, avgScrollDepth: 77.87, engagementRate: 0 },
+                { title: '성과 내는 마케터는 이미 MMP 씁니다 – MMP 개념부터 도입까지 FAQ 10가지', publishDate: '2025. 6. 19.', totalViews: 1135, totalVisitors: 977, likes: 0, comments: 0, shares: 1, totalSessions: 1077, avgScrollDepth: 59.16, engagementRate: 0.09 },
+                { title: '성공 사례로 보는 CRM 캠페인 전략 - 데이터 통합 : CRM 성공의 핵심', publishDate: '2025. 7. 23.', totalViews: 1186, totalVisitors: 896, likes: 0, comments: 0, shares: 0, totalSessions: 1043, avgScrollDepth: 76.83, engagementRate: 0 },
+                { title: '추석 CRM 발송은 이때가 답입니다! - 업종별 CRM 골든타임', publishDate: '2025. 9. 29.', totalViews: 1409, totalVisitors: 882, likes: 0, comments: 0, shares: 0, totalSessions: 1251, avgScrollDepth: 77.97, engagementRate: 0 },
+                { title: '진짜 매출을 만드는 VIP 전환 CRM 전략 : 코어-오디언스 마케팅 4단계', publishDate: '2025. 5. 26.', totalViews: 1057, totalVisitors: 860, likes: 0, comments: 0, shares: 3, totalSessions: 987, avgScrollDepth: 67.97, engagementRate: 0.28 },
+                { title: 'AI 데이터 분석가 \'클레어\' ‘슈퍼워크’ 데이터 분석에 혁신을 불어넣다!', publishDate: '2025. 8. 6.', totalViews: 1049, totalVisitors: 786, likes: 0, comments: 0, shares: 3, totalSessions: 859, avgScrollDepth: 69.02, engagementRate: 0.29 },
+                { title: '질문만 했을 뿐인데 전략이 나왔습니다. – 00리테일샵의 AI 데이터 분석가 ‘클레어’ 활용기', publishDate: '2025. 8. 12.', totalViews: 1051, totalVisitors: 769, likes: 0, comments: 0, shares: 1, totalSessions: 837, avgScrollDepth: 71.35, engagementRate: 0.1 },
+                { title: 'CRM 운영 궁금증 9가지 FAQ로 풀어보기', publishDate: '2025. 7. 31.', totalViews: 1156, totalVisitors: 759, likes: 0, comments: 0, shares: 0, totalSessions: 878, avgScrollDepth: 59.7, engagementRate: 0 },
+                { title: 'CRM 마케팅을 송두리째 바꾼 AI 에이전트 클레어 & 이안 : 도입부터 활용까지 FAQ 10가지', publishDate: '2025. 9. 2.', totalViews: 958, totalVisitors: 732, likes: 0, comments: 0, shares: 0, totalSessions: 800, avgScrollDepth: 54.59, engagementRate: 0 },
+                { title: '진짜 매출을 만드는 고객 유입 마케팅 캠페인 : 코어-오디언스 마케팅 3단계', publishDate: '2025. 5. 7.', totalViews: 840, totalVisitors: 592, likes: 0, comments: 0, shares: 0, totalSessions: 751, avgScrollDepth: 63.5, engagementRate: 0 },
+                { title: '질문 한 줄로 오디언스를 만드는 AI 에이전트 ‘이안’이 찾아옵니다!', publishDate: '2025. 8. 13.', totalViews: 670, totalVisitors: 533, likes: 0, comments: 0, shares: 0, totalSessions: 611, avgScrollDepth: 64.46, engagementRate: 0 },
+                { title: 'AI가 여는 \'무결점\' 데이터 분석의 시대', publishDate: '2025. 8. 21.', totalViews: 632, totalVisitors: 506, likes: 0, comments: 0, shares: 0, totalSessions: 576, avgScrollDepth: 61.41, engagementRate: 0 },
+                { title: '최저가로 만나는 표준 MMP 솔루션애드브릭스 2.0 출시', publishDate: '2025. 4. 28.', totalViews: 570, totalVisitors: 480, likes: 0, comments: 0, shares: 0, totalSessions: 521, avgScrollDepth: 81, engagementRate: 0 },
+                { title: '진짜 고객을 찾는 타겟 설정과 전략 수립 : 코어-오디언스 마케팅 2단계', publishDate: '2025. 3. 26.', totalViews: 584, totalVisitors: 462, likes: 0, comments: 0, shares: 0, totalSessions: 530, avgScrollDepth: 63.48, engagementRate: 0 },
+                { title: 'CRM 마케팅 성공을 위한 9가지 체크리스트 - CRM 솔루션 도입부터 운영까지 FAQ', publishDate: '2025. 7. 17.', totalViews: 505, totalVisitors: 422, likes: 0, comments: 0, shares: 1, totalSessions: 473, avgScrollDepth: 79.97, engagementRate: 0.2 },
+                { title: '봄 시즌 CRM 성공 전략 : 진짜 매출을 만드는 VIP 고객 획득하기', publishDate: '2025. 4. 9.', totalViews: 463, totalVisitors: 387, likes: 0, comments: 0, shares: 0, totalSessions: 429, avgScrollDepth: 72.28, engagementRate: 0 },
+                { title: 'CRM AI 에이전트 \'클레어\'의 프로세스를 1분 영상으로 공개합니다!', publishDate: '2025. 8. 19.', totalViews: 425, totalVisitors: 381, likes: 0, comments: 0, shares: 0, totalSessions: 396, avgScrollDepth: 81.93, engagementRate: 0 },
+                { title: '모바일 앱 환경의 최소 식별값 ADID와 IDFA값 이해하기', publishDate: '2021. 8. 28.', totalViews: 314, totalVisitors: 292, likes: 0, comments: 0, shares: 0, totalSessions: 300, avgScrollDepth: 90.26, engagementRate: 0 },
+                { title: '진짜 매출을 만드는 VIP 고객 분석 : 코어-오디언스 마케팅 (1단계)', publishDate: '2025. 2. 24.', totalViews: 373, totalVisitors: 269, likes: 0, comments: 0, shares: 0, totalSessions: 326, avgScrollDepth: 73.3, engagementRate: 0 },
+                { title: 'CRM 마케터 필수! 1분으로 끝내는 AI 에이전트 \'이안\' 활용법', publishDate: '2025. 8. 27.', totalViews: 263, totalVisitors: 210, likes: 0, comments: 0, shares: 1, totalSessions: 246, avgScrollDepth: 84.2, engagementRate: 0.38 },
+                { title: '휴면고객 AI CRM으로 골든타임 전에 되찾기 ⎮ 1분 영상 공개', publishDate: '2025. 11. 4.', totalViews: 195, totalVisitors: 173, likes: 0, comments: 0, shares: 0, totalSessions: 189, avgScrollDepth: 80.77, engagementRate: 0 },
+                { title: '진짜 성장을 원한다면 ‘이 고객’에 집중하세요!', publishDate: '2025. 6. 12.', totalViews: 189, totalVisitors: 158, likes: 0, comments: 0, shares: 0, totalSessions: 174, avgScrollDepth: 87.18, engagementRate: 0 },
+                { title: '데이터 마케팅에서 CDP의 역할과 데이터 통합의 중요성 (1부)_디파이너리', publishDate: '2024. 12. 17.', totalViews: 105, totalVisitors: 86, likes: 0, comments: 0, shares: 0, totalSessions: 91, avgScrollDepth: 89.15, engagementRate: 0 },
+                { title: '지속가능한 성장을 위해 충성고객 같은 신규고객 찾기_디파이너리 CRM', publishDate: '2023. 11. 29.', totalViews: 95, totalVisitors: 84, likes: 0, comments: 0, shares: 0, totalSessions: 87, avgScrollDepth: 72.03, engagementRate: 0 },
+                { title: '교보생명 고객 데이터는 슈퍼앱으로 가는 지름길입니다._디파이너리 고객사례', publishDate: '2023. 10. 27.', totalViews: 90, totalVisitors: 81, likes: 0, comments: 0, shares: 0, totalSessions: 84, avgScrollDepth: 73.1, engagementRate: 0 },
+                { title: '데이터 마케팅에서 CDP의 역할과 데이터 통합의 중요성 (2부)_디파이너리', publishDate: '2025. 2. 7.', totalViews: 111, totalVisitors: 71, likes: 0, comments: 0, shares: 0, totalSessions: 88, avgScrollDepth: 64.21, engagementRate: 0 },
+                { title: '마케터라면 반드시 고민할 Ad Fraud_디파이너리', publishDate: '2022. 2. 15.', totalViews: 69, totalVisitors: 63, likes: 0, comments: 0, shares: 0, totalSessions: 65, avgScrollDepth: 42.16, engagementRate: 0 },
+                { title: '고객 이탈 CDP로 예측하고 방어하자 - 마케팅 골든 타임을 사수하라_디파이너리', publishDate: '2022. 10. 1.', totalViews: 64, totalVisitors: 62, likes: 0, comments: 0, shares: 0, totalSessions: 63, avgScrollDepth: 83.46, engagementRate: 0 },
+                { title: '퍼포먼스 마케팅의 한계를 넘어 충성고객 만드는 방법_디파이너리 CRM', publishDate: '2023. 11. 28.', totalViews: 65, totalVisitors: 60, likes: 0, comments: 0, shares: 0, totalSessions: 61, avgScrollDepth: 69.66, engagementRate: 0 },
+                { title: '그로스 마케터를 위한 어트리뷰션 이해', publishDate: '2021. 8. 28.', totalViews: 71, totalVisitors: 60, likes: 0, comments: 0, shares: 0, totalSessions: 64, avgScrollDepth: 58.1, engagementRate: 0 },
+                { title: '충성 고객 100% 이해하기_디파이너리 CRM', publishDate: '2023. 11. 29.', totalViews: 67, totalVisitors: 58, likes: 0, comments: 0, shares: 0, totalSessions: 59, avgScrollDepth: 78.59, engagementRate: 0 },
+                { title: '1200만 세대를 관리하는 1등 서비스 아파트아이 “휴면회원 활성화 캠페인 등을 통해 MAU 18% 증가하였습니다._디파이너리 고객사례', publishDate: '2022. 12. 27.', totalViews: 62, totalVisitors: 58, likes: 0, comments: 0, shares: 0, totalSessions: 58, avgScrollDepth: 75.59, engagementRate: 0 },
+                { title: '모바일 마케터를 위한 딥링크 이해 : 광고 최적화 필수 기능', publishDate: '2021. 8. 28.', totalViews: 62, totalVisitors: 55, likes: 0, comments: 0, shares: 0, totalSessions: 59, avgScrollDepth: 85.75, engagementRate: 0 },
+                { title: '2억 원 규모의 정부 지원으로 실현하는 AI 도입 기회입니다.', publishDate: '2026. 3. 13.', totalViews: 87, totalVisitors: 50, likes: 0, comments: 0, shares: 0, totalSessions: 59, avgScrollDepth: 71.46, engagementRate: 0 },
+                { title: '모바일 어트리뷰션 왜 \'애드브릭스\'여야 할까요?_디파이너리', publishDate: '2022. 11. 9.', totalViews: 56, totalVisitors: 49, likes: 0, comments: 0, shares: 0, totalSessions: 53, avgScrollDepth: 60.03, engagementRate: 0 },
+                { title: '내 데이터와 경쟁사 데이터를 한눈에 비교/분석하세요_디파이너리', publishDate: '2022. 12. 10.', totalViews: 55, totalVisitors: 48, likes: 0, comments: 0, shares: 0, totalSessions: 50, avgScrollDepth: 86.9, engagementRate: 0 },
+                { title: 'AWS 고객 성공 사례 실시간 고객 데이터 플랫폼 디파이너리(DFINERY)', publishDate: '2022. 2. 10.', totalViews: 48, totalVisitors: 42, likes: 0, comments: 0, shares: 0, totalSessions: 45, avgScrollDepth: 87.06, engagementRate: 0 },
+                { title: 'Cohort Analysis : 평균의 함정에서 벗어나기', publishDate: '2021. 8. 28.', totalViews: 45, totalVisitors: 39, likes: 0, comments: 0, shares: 0, totalSessions: 45, avgScrollDepth: 92.94, engagementRate: 0 },
+                { title: '1월부터 금융권 SaaS 도입 규제는 어떻게 완화될까요?_디파이너리', publishDate: '2023. 1. 11.', totalViews: 40, totalVisitors: 36, likes: 0, comments: 0, shares: 0, totalSessions: 39, avgScrollDepth: 71.19, engagementRate: 0 },
+                { title: '네이버 검색광고 트래킹 업데이트 안내', publishDate: '2021. 8. 28.', totalViews: 32, totalVisitors: 32, likes: 0, comments: 0, shares: 0, totalSessions: 32, avgScrollDepth: 60, engagementRate: 0 },
+                { title: '고객의 행동을 분석해 마음을 읽는 독심술 - 유저패스(User Path)_디파이너리', publishDate: '2022. 11. 4.', totalViews: 32, totalVisitors: 30, likes: 0, comments: 0, shares: 0, totalSessions: 31, avgScrollDepth: 81.86, engagementRate: 0 },
+                { title: '고객 데이터 플랫폼(Customer Data Platform) 도입가이드 - SaaS형 CDP 디파이너리', publishDate: '2022. 2. 14.', totalViews: 33, totalVisitors: 29, likes: 0, comments: 0, shares: 0, totalSessions: 29, avgScrollDepth: 82.77, engagementRate: 0 },
+                { title: '확실한 데이터 기반 성과 지표로 고객의 마음을 더욱 섬세하게 읽는 법_디파이너리 고객사례', publishDate: '2023. 12. 15.', totalViews: 31, totalVisitors: 29, likes: 0, comments: 0, shares: 0, totalSessions: 29, avgScrollDepth: 60.72, engagementRate: 0 },
+                { title: '포스트백(post-back) : 구조와 광고 유형에 따른 적용 예시', publishDate: '2021. 8. 28.', totalViews: 35, totalVisitors: 28, likes: 0, comments: 0, shares: 0, totalSessions: 31, avgScrollDepth: 78.56, engagementRate: 0 },
+                { title: '데이터 사일로의 4가지 문제점 CDP로 해결하기_디파이너리', publishDate: '2022. 2. 28.', totalViews: 36, totalVisitors: 28, likes: 0, comments: 0, shares: 0, totalSessions: 32, avgScrollDepth: 66.94, engagementRate: 0 },
+                { title: '고객을 붙잡는 초개인화 마케팅 그로스액션(Growth Action)_디파이너리', publishDate: '2022. 10. 4.', totalViews: 30, totalVisitors: 26, likes: 0, comments: 0, shares: 0, totalSessions: 30, avgScrollDepth: 69.97, engagementRate: 0 },
+                { title: '디파이너리에서 카카오 브랜드 메시지 효과적으로 활용하는 법', publishDate: '2026. 3. 17.', totalViews: 39, totalVisitors: 25, likes: 0, comments: 0, shares: 0, totalSessions: 33, avgScrollDepth: 75.47, engagementRate: 0 },
+                { title: '카카오 알림톡 vs 브랜드 메시지 최고의 성과를 위해 어떤 도구를 활용해야할까요?', publishDate: '2026. 4. 1.', totalViews: 26, totalVisitors: 25, likes: 0, comments: 0, shares: 0, totalSessions: 26, avgScrollDepth: 69.22, engagementRate: 0 },
+                { title: '모바일 마케터를 위한 4가지 필수 광고 랜딩옵션', publishDate: '2021. 8. 28.', totalViews: 23, totalVisitors: 23, likes: 0, comments: 0, shares: 0, totalSessions: 23, avgScrollDepth: 95.78, engagementRate: 0 },
+                { title: 'SaaS기반 CDP 디지털 트랜스포메이션을 부스팅하다_디파이너리', publishDate: '2022. 2. 15.', totalViews: 28, totalVisitors: 22, likes: 0, comments: 0, shares: 0, totalSessions: 23, avgScrollDepth: 68.76, engagementRate: 0 },
+                { title: '금융권 AI 에이전트 도입 시 점검 체크리스트', publishDate: '2026. 3. 9.', totalViews: 26, totalVisitors: 21, likes: 0, comments: 0, shares: 0, totalSessions: 23, avgScrollDepth: 52.3, engagementRate: 0 },
+                { title: '앱 분석 이벤트 설계를 위한 3가지 원칙_디파이너리', publishDate: '2022. 11. 1.', totalViews: 22, totalVisitors: 20, likes: 0, comments: 0, shares: 0, totalSessions: 21, avgScrollDepth: 84.43, engagementRate: 0 },
+                { title: '이제는 필수가된 개인화 마케팅 Growth Action과 함께 시작하세요!_디파이너리 CRM', publishDate: '2023. 9. 18.', totalViews: 23, totalVisitors: 19, likes: 0, comments: 0, shares: 0, totalSessions: 19, avgScrollDepth: 96.38, engagementRate: 0 },
+                { title: '“Fraud kill-Chain” : 가장 앞서가는 광고사기 방어기술', publishDate: '2021. 8. 28.', totalViews: 14, totalVisitors: 13, likes: 0, comments: 0, shares: 0, totalSessions: 13, avgScrollDepth: 60, engagementRate: 0 },
+                { title: 'SaaS형 CDP 디파이너리 ‘데이터하우스’ 기능 출시', publishDate: '2022. 3. 25.', totalViews: 11, totalVisitors: 11, likes: 0, comments: 0, shares: 0, totalSessions: 11, avgScrollDepth: 97.6, engagementRate: 0 },
+                { title: '3단계로 끝내는 CRM 마케팅 오프라인 세미나 : 11/29(수) 15:00', publishDate: '2023. 11. 14.', totalViews: 14, totalVisitors: 11, likes: 0, comments: 0, shares: 0, totalSessions: 12, avgScrollDepth: 88.67, engagementRate: 0 },
+                { title: 'SaaS 기반 CDP 디파이너리 실습 웨비나 7/12 14:00', publishDate: '2022. 6. 30.', totalViews: 12, totalVisitors: 11, likes: 0, comments: 0, shares: 0, totalSessions: 12, avgScrollDepth: 75, engagementRate: 0 },
+                { title: '데이터 드리븐 마케팅 할 준비 되었나요? - 오프라인 세미나&웨비나 스케치', publishDate: '2022. 8. 2.', totalViews: 13, totalVisitors: 10, likes: 0, comments: 0, shares: 0, totalSessions: 11, avgScrollDepth: 84.2, engagementRate: 0 },
+                { title: '광고 KPI Metric 설정기능 강화 업데이트', publishDate: '2021. 8. 28.', totalViews: 10, totalVisitors: 9, likes: 0, comments: 0, shares: 0, totalSessions: 9, avgScrollDepth: 60, engagementRate: 0 },
+                { title: '고객데이터플랫폼(CDP) 활용 세미나 디지털 환경에서의 고객 경험 개선을 위해 마케터가 봐야하는 필수 지표 : 6/24(금) 15:00', publishDate: '2022. 6. 3.', totalViews: 8, totalVisitors: 8, likes: 0, comments: 0, shares: 0, totalSessions: 8, avgScrollDepth: 62.37, engagementRate: 0 },
+                { title: 'SDK Spoofing을 방어하는  가장 확실한 방법', publishDate: '2021. 8. 28.', totalViews: 8, totalVisitors: 8, likes: 0, comments: 0, shares: 0, totalSessions: 8, avgScrollDepth: 41.23, engagementRate: 0 },
+                { title: '[웨비나] 오프라인 POS 데이터와 앱 데이터 통합 바로 시작하세요! 11/8(화) 14시', publishDate: '2022. 10. 18.', totalViews: 7, totalVisitors: 7, likes: 0, comments: 0, shares: 0, totalSessions: 7, avgScrollDepth: 83.72, engagementRate: 0 },
+                { title: 'CDP로 데이터 드리븐 마케팅 할 준비 되셨나요? 디파이너리 실습 웨비나 8/24 11:00', publishDate: '2022. 8. 2.', totalViews: 7, totalVisitors: 7, likes: 0, comments: 0, shares: 0, totalSessions: 7, avgScrollDepth: 33.33, engagementRate: 0 },
+                { title: 'iOS 13 버전 대응 SDK 업데이트 안내', publishDate: '2021. 8. 28.', totalViews: 6, totalVisitors: 6, likes: 0, comments: 0, shares: 0, totalSessions: 6, avgScrollDepth: 33.33, engagementRate: 0 },
+                { title: '이용자 권한기능 강화 업데이트 안내', publishDate: '2021. 8. 28.', totalViews: 6, totalVisitors: 6, likes: 0, comments: 0, shares: 0, totalSessions: 6, avgScrollDepth: 25, engagementRate: 0 }
+            ];
+        }
+
+        // === Funnel Keyword Dictionary ===
+        // CRM/CDP 솔루션(디파이너리) 관점 퍼널: 인지 → 고려 → 탐색 → 전환 → 유지
+        //
+        // 인지: 제품 언급 없이, 잠재 고객이 검색할 만한 키워드로 좋은 정보를 제공.
+        //       완전한 정보성 콘텐츠로 웹사이트 유입과 신뢰를 만드는 것이 목적.
+        //
+        // 고려: 막연한 불편함을 구체적 '문제'로 정의하고, 솔루션 카테고리의 필요성을 확신시킴.
+        //       "이런 문제가 있다면 CRM/CDP 같은 솔루션이 필요하다"는 인식까지 이끄는 것이 핵심.
+        //
+        // 탐색: 솔루션이 필요하다는 확신을 가진 고객이 디파이너리를 구체적으로 검토.
+        //       제품 기능, 비교, FAQ 등 객관적 정보로 올바른 선택을 돕는 것이 목적.
+        //
+        // 전환: 서비스 검토를 마친 고객의 구매 결정에 확신을 강화하고 결정 장벽을 제거.
+        //       고객 사례, ROI, 세미나 등으로 더 이상 망설일 이유가 없게 만드는 것이 핵심.
+        //
+        // 유지: 기존 고객의 이탈을 방지하고 제품에 대한 관심을 유지.
+        //       업데이트, 활용 팁, 운영 노하우로 고객 성과 극대화를 돕는 것이 목적.
+        //
+        function buildKeywordDictionary() {
+            return {
+                '인지': {
+                    keywords: [
+                        '마케팅 용어', '용어 모음', '용어 정리',
+                        '모바일 앱 순위', 'AI 툴 추천', '프롬프트 가이드',
+                        '트렌드', '순위 총정리',
+                        '어트리뷰션', 'Ad Fraud', 'Fraud',
+                        'Cohort Analysis', '포스트백',
+                        'ADID', 'IDFA', '광고 랜딩옵션',
+                        'SDK Spoofing', 'KPI Metric',
+                        '데이터 드리븐 마케팅'
+                    ],
+                    patterns: [
+                        /마케팅 용어/, /용어.*(정리|모음)/, /순위 총정리/,
+                        /AI 툴/, /프롬프트/, /모바일 앱 순위/,
+                        /어트리뷰션/, /Fraud/, /Cohort/
+                    ],
+                    weight: 1
+                },
+                '고려': {
+                    keywords: [
+                        'CRM이란', 'CDP란', 'MMP란', '딥링크란',
+                        '개념과 중요성', '정의와 필요성', '정의와 핵심',
+                        '이해하기',
+                        '마케팅 전략', 'Core-Audience', '코어-오디언스',
+                        'VIP 고객', 'VIP 전환', '충성고객',
+                        '고객 분석', '고객 유입', '타겟 설정',
+                        '퍼포먼스 마케팅', '초개인화 마케팅',
+                        '데이터 통합', '데이터 사일로',
+                        '고객 여정', '성과 지표',
+                        '고객 이탈', '휴면고객',
+                        '그로스', '유저패스',
+                        '개인화 마케팅'
+                    ],
+                    patterns: [
+                        /란\?/, /란\s/, /이란\s/,
+                        /정의와/, /개념과/, /이해하기/,
+                        /코어.?오디언스/, /VIP/, /충성고객/,
+                        /전략.*수립/, /고객.*분석/, /마케팅 전략/,
+                        /데이터 통합/, /고객 이탈/
+                    ],
+                    weight: 1.2
+                },
+                '탐색': {
+                    keywords: [
+                        '디파이너리', 'DFINERY',
+                        '애드브릭스', 'Adbrix',
+                        'CDP', 'MMP',
+                        'FAQ', '체크리스트',
+                        '도입가이드', '도입 가이드',
+                        'SaaS', '데이터하우스',
+                        '클레어', '이안',
+                        'AI 에이전트', 'AI 데이터 분석',
+                        '비교', '솔루션',
+                        '금융권', '규제',
+                        '카카오 브랜드 메시지', '알림톡',
+                        '앱 분석 이벤트'
+                    ],
+                    patterns: [
+                        /디파이너리/, /DFINERY/, /애드브릭스/,
+                        /FAQ/, /체크리스트/,
+                        /클레어/, /이안/,
+                        /AI 에이전트/, /AI 데이터 분석/,
+                        /도입.*가이드/, /비교.*분석/,
+                        /SaaS.*CDP/
+                    ],
+                    weight: 1.5
+                },
+                '전환': {
+                    keywords: [
+                        '고객사례', '고객 사례', '성공 사례',
+                        '세미나', '웨비나', '실습',
+                        '출시', '2.0 출시',
+                        '정부 지원', '도입 기회', '최저가',
+                        '시작하세요',
+                        'AWS 고객 성공',
+                        '오프라인 세미나'
+                    ],
+                    patterns: [
+                        /고객.?사례/, /성공.?사례/,
+                        /세미나/, /웨비나/, /실습/,
+                        /출시/, /시작하세요/,
+                        /정부 지원/, /도입 기회/
+                    ],
+                    weight: 1.8
+                },
+                '유지': {
+                    keywords: [
+                        '업데이트 안내', 'SDK 업데이트',
+                        '트래킹 업데이트', '기능 강화',
+                        '권한기능 강화',
+                        'CRM 발송', '골든타임', '업종별 CRM',
+                        'CRM 캠페인 전략',
+                        '1분 영상', '1분으로 끝내는',
+                        '활용기', '활용법',
+                        'Growth Action', '그로스액션',
+                        'POS 데이터'
+                    ],
+                    patterns: [
+                        /업데이트.*안내/, /기능.*강화/,
+                        /발송.*이때/, /골든타임/,
+                        /1분.*영상/, /1분으로 끝내는/,
+                        /활용기/, /Growth Action/,
+                        /캠페인.*전략.*데이터/
+                    ],
+                    weight: 1.3
+                }
+            };
+        }
+
+        // === Funnel Content Classifier ===
+        function classifyContent(title, keywordDict) {
+            var scores = {};
+            var matchedKeywords = {};
+
+            var stages = Object.keys(keywordDict);
+            for (var i = 0; i < stages.length; i++) {
+                var stage = stages[i];
+                var config = keywordDict[stage];
+                scores[stage] = 0;
+                matchedKeywords[stage] = [];
+
+                // Keyword matching
+                for (var k = 0; k < config.keywords.length; k++) {
+                    if (title.includes(config.keywords[k])) {
+                        scores[stage] += config.weight;
+                        matchedKeywords[stage].push(config.keywords[k]);
+                    }
+                }
+
+                // Pattern matching
+                for (var p = 0; p < config.patterns.length; p++) {
+                    if (config.patterns[p].test(title)) {
+                        scores[stage] += config.weight * 1.5;
+                    }
+                }
+            }
+
+            // Find the stage with the highest score
+            var maxStage = stages[0];
+            var maxScore = scores[stages[0]];
+            for (var j = 1; j < stages.length; j++) {
+                if (scores[stages[j]] > maxScore) {
+                    maxScore = scores[stages[j]];
+                    maxStage = stages[j];
+                }
+            }
+
+            // Calculate total score and confidence
+            var totalScore = 0;
+            for (var s = 0; s < stages.length; s++) {
+                totalScore += scores[stages[s]];
+            }
+
+            var confidence = totalScore > 0 ? maxScore / totalScore : 0;
+
+            // Default to '인지' with confidence 0 if no matches
+            if (totalScore === 0) {
+                return { stage: '인지', keywords: [], confidence: 0 };
+            }
+
+            return {
+                stage: maxStage,
+                keywords: matchedKeywords[maxStage],
+                confidence: confidence
+            };
+        }
+
+        // === Classify All Contents ===
+        function classifyAllContents(rows) {
+            var keywordDict = buildKeywordDictionary();
+            return rows.map(function(row) {
+                var result = classifyContent(row.title, keywordDict);
+                return Object.assign({}, row, {
+                    funnelStage: result.stage,
+                    matchedKeywords: result.keywords,
+                    confidence: result.confidence
+                });
+            });
+        }
+
+        // === Recommendation Generator ===
+        // 부족한 퍼널: 어떤 주제의 콘텐츠가 부족한지 구체적으로 제안
+        // 잘하는 퍼널: 왜 잘하는지 + 대표 콘텐츠 + 성과 수치로 해석
+        function generateRecommendation(stage, deficit, severity, stageContents) {
+            // 부족한 퍼널 — 구체적 주제 제안
+            var lackingTopics = {
+                '인지': '부족한 주제 예시: "2026 마케팅 트렌드 총정리", "마케터가 알아야 할 데이터 분석 기초", "리텐션 마케팅이란?", "고객 세그먼트 완벽 가이드" 등 제품 언급 없는 순수 정보성 콘텐츠가 필요합니다.',
+                '고려': '부족한 주제 예시: "CRM 도입 전 반드시 체크해야 할 5가지", "우리 회사에 CDP가 필요한 신호 7가지", "마케팅 자동화 없이 성장이 멈추는 이유", "데이터 사일로가 매출에 미치는 영향" 등 문제 인식 → 솔루션 필요성 콘텐츠가 필요합니다.',
+                '탐색': '부족한 주제 예시: "디파이너리 vs 경쟁사 기능 비교표", "AI 에이전트 클레어로 분석 시간 90% 줄이는 법", "디파이너리 도입 전 FAQ 20선", "업종별 디파이너리 활용 시나리오" 등 제품 검토를 돕는 콘텐츠가 필요합니다.',
+                '전환': '부족한 주제 예시: "A사, 디파이너리 도입 3개월 만에 CRM ROAS 1000% 달성", "디파이너리 무료 체험 후기 모음", "도입 담당자가 말하는 디파이너리 선택 이유", "업종별 도입 성과 리포트" 등 구매 확신을 주는 콘텐츠가 필요합니다.',
+                '유지': '부족한 주제 예시: "이번 달 디파이너리 신기능 업데이트 정리", "캠페인 발송 최적 시간대 가이드", "클레어 활용 꿀팁 시리즈", "고객 성공팀이 추천하는 CRM 운영 루틴" 등 기존 고객 성과를 돕는 콘텐츠가 필요합니다.'
+            };
+
+            // 잘하는 퍼널 — 대표 콘텐츠 + 성과 해석
+            if (severity === 'ok' && stageContents && stageContents.length > 0) {
+                // 조회수 기준 상위 콘텐츠 찾기
+                var sorted = stageContents.slice().sort(function(a, b) { return b.totalViews - a.totalViews; });
+                var top = sorted[0];
+                var avgViews = Math.round(stageContents.reduce(function(s, c) { return s + c.totalViews; }, 0) / stageContents.length);
+                var avgScroll = Math.round(stageContents.reduce(function(s, c) { return s + c.avgScrollDepth; }, 0) / stageContents.length);
+                var totalViews = stageContents.reduce(function(s, c) { return s + c.totalViews; }, 0);
+
+                var insight = '잘하고 있습니다. ';
+                insight += '대표 콘텐츠 "' + (top.title.length > 35 ? top.title.substring(0, 35) + '…' : top.title) + '"이 ';
+                insight += top.totalViews.toLocaleString() + '회 조회를 기록했고, ';
+                insight += '이 퍼널 전체 평균 조회수 ' + avgViews.toLocaleString() + '회, ';
+                insight += '평균 스크롤 깊이 ' + avgScroll + '%로 콘텐츠 소비가 활발합니다.';
+
+                if (deficit < -5) {
+                    insight += ' 다만 이상적 비율 대비 초과 상태이므로, 다른 퍼널 콘텐츠를 보강하는 데 리소스를 분배하는 것도 고려해보세요.';
+                }
+
+                return insight;
+            }
+
+            if (severity === 'ok') {
+                return '현재 적정 수준입니다.';
+            }
+
+            // 부족한 퍼널
+            var base = '';
+            if (stageContents && stageContents.length > 0) {
+                var topContent = stageContents.slice().sort(function(a, b) { return b.totalViews - a.totalViews; })[0];
+                base = '현재 ' + stageContents.length + '개 콘텐츠 중 "' + (topContent.title.length > 30 ? topContent.title.substring(0, 30) + '…' : topContent.title) + '"(' + topContent.totalViews.toLocaleString() + '회)이 가장 높은 성과를 보이고 있지만, 전체적으로 부족합니다. ';
+            }
+            return base + (lackingTopics[stage] || '');
+        }
+
+        // === Gap Analysis ===
+        function analyzeGaps(classifiedContents) {
+            var ideal = { '인지': 25, '고려': 25, '탐색': 20, '전환': 15, '유지': 15 };
+            var total = classifiedContents.length;
+            var stages = Object.keys(ideal);
+
+            var actual = {};
+            for (var i = 0; i < stages.length; i++) {
+                var stage = stages[i];
+                var count = classifiedContents.filter(function(c) { return c.funnelStage === stage; }).length;
+                actual[stage] = total > 0 ? (count / total) * 100 : 0;
+            }
+
+            var gaps = stages.map(function(stage) {
+                var deficit = ideal[stage] - actual[stage];
+                var severity = 'ok';
+                if (deficit > 10) {
+                    severity = 'critical';
+                } else if (deficit > 5) {
+                    severity = 'warning';
+                }
+                var stageContents = classifiedContents.filter(function(c) { return c.funnelStage === stage; });
+                return {
+                    stage: stage,
+                    deficit: Math.round(deficit * 10) / 10,
+                    severity: severity,
+                    recommendation: generateRecommendation(stage, deficit, severity, stageContents)
+                };
+            });
+
+            var totalAbsDeviation = 0;
+            for (var j = 0; j < gaps.length; j++) {
+                totalAbsDeviation += Math.abs(gaps[j].deficit);
+            }
+            var avgAbsDeviation = totalAbsDeviation / gaps.length;
+            var overallScore = Math.max(0, Math.round(100 - avgAbsDeviation * 2));
+
+            return {
+                idealDistribution: ideal,
+                actualDistribution: actual,
+                gaps: gaps,
+                overallScore: overallScore
+            };
+        }
+
+        // === Funnel Summary Builder ===
+        function buildFunnelSummary(classifiedContents) {
+            var stages = ['인지', '고려', '탐색', '전환', '유지'];
+            var summary = {};
+            var total = classifiedContents.length;
+            stages.forEach(function(stage) {
+                var stageContents = classifiedContents.filter(function(c) { return c.funnelStage === stage; });
+                var count = stageContents.length;
+                summary[stage] = {
+                    count: count,
+                    percentage: total > 0 ? (count / total) * 100 : 0,
+                    avgViews: count > 0 ? stageContents.reduce(function(s, c) { return s + c.totalViews; }, 0) / count : 0,
+                    avgEngagement: count > 0 ? stageContents.reduce(function(s, c) { return s + c.engagementRate; }, 0) / count : 0,
+                    avgScrollDepth: count > 0 ? stageContents.reduce(function(s, c) { return s + c.avgScrollDepth; }, 0) / count : 0,
+                    totalViews: stageContents.reduce(function(s, c) { return s + c.totalViews; }, 0),
+                    contents: stageContents
+                };
+            });
+            return summary;
+        }
+
+        // === Funnel Colors & Stages ===
+        var FUNNEL_COLORS = {
+            '인지': '#3182f6',
+            '고려': '#4b9cf5',
+            '탐색': '#6db6f7',
+            '전환': '#93cdf9',
+            '유지': '#b8e0fb'
+        };
+        var FUNNEL_STAGES = ['인지', '고려', '탐색', '전환', '유지'];
+
+        // === Stage Badge Class Helper ===
+        function getStageBadgeClass(stage) {
+            var map = {'인지':'awareness','고려':'consideration','탐색':'exploration','전환':'conversion','유지':'retention'};
+            return map[stage] || 'awareness';
+        }
+
+        // === 4.1 Render Summary Cards ===
+        function renderSummaryCards(summary) {
+            var container = document.getElementById('summary-cards');
+            container.innerHTML = '';
+            FUNNEL_STAGES.forEach(function(stage) {
+                var data = summary[stage];
+                var card = document.createElement('div');
+                card.className = 'summary-card';
+                card.setAttribute('data-stage', stage);
+
+                var title = document.createElement('div');
+                title.className = 'card-title';
+                title.textContent = stage;
+
+                var count = document.createElement('div');
+                count.className = 'card-count';
+                count.textContent = data.count;
+
+                var meta = document.createElement('div');
+                meta.className = 'card-meta';
+                meta.textContent = Math.round(data.percentage) + '% · 평균 ' + Math.round(data.avgViews).toLocaleString() + '회 조회';
+
+                card.appendChild(title);
+                card.appendChild(count);
+                card.appendChild(meta);
+                container.appendChild(card);
+            });
+        }
+
+        // === 4.2 Render Funnel Bar Chart ===
+        function renderFunnelBarChart(summary) {
+            if (window.funnelChart) {
+                window.funnelChart.destroy();
+            }
+            var ctx = document.getElementById('funnelBarChart').getContext('2d');
+            var counts = FUNNEL_STAGES.map(function(s) { return summary[s].count; });
+            var colors = FUNNEL_STAGES.map(function(s) { return FUNNEL_COLORS[s]; });
+
+            window.funnelChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: FUNNEL_STAGES,
+                    datasets: [{
+                        label: '콘텐츠 수',
+                        data: counts,
+                        backgroundColor: colors,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: { display: true, text: '퍼널별 콘텐츠 분포', font: { size: 14, weight: 'bold' } },
+                        legend: { display: false },
+                        datalabels: undefined
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 5 } }
+                    },
+                    animation: {
+                        onComplete: function() {
+                            var chart = window.funnelChart;
+                            var ctx2 = chart.ctx;
+                            ctx2.font = 'bold 12px sans-serif';
+                            ctx2.textAlign = 'center';
+                            ctx2.fillStyle = '#191f28';
+                            var meta = chart.getDatasetMeta(0);
+                            meta.data.forEach(function(bar, i) {
+                                ctx2.fillText(counts[i], bar.x, bar.y - 6);
+                            });
+                        }
+                    }
+                }
+            });
+        }
+
+        // === 4.3 Render Gap Analysis ===
+        function renderGapAnalysis(gapResult) {
+            // Radar chart
+            if (window.gapChart) {
+                window.gapChart.destroy();
+            }
+            var ctx = document.getElementById('gapAnalysisChart').getContext('2d');
+            var idealValues = FUNNEL_STAGES.map(function(s) { return gapResult.idealDistribution[s]; });
+            var actualValues = FUNNEL_STAGES.map(function(s) { return gapResult.actualDistribution[s]; });
+
+            window.gapChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: FUNNEL_STAGES,
+                    datasets: [
+                        {
+                            label: '이상적 분포',
+                            data: idealValues,
+                            borderColor: '#b0b8c1',
+                            backgroundColor: 'rgba(176,184,193,0.08)',
+                            borderDash: [5, 5],
+                            pointRadius: 4,
+                            pointBackgroundColor: '#b0b8c1'
+                        },
+                        {
+                            label: '실제 분포',
+                            data: actualValues,
+                            borderColor: '#3182f6',
+                            backgroundColor: 'rgba(49,130,246,0.15)',
+                            pointRadius: 4,
+                            pointBackgroundColor: '#3182f6'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: { display: true, text: '퍼널 갭 분석', font: { size: 14, weight: 'bold' } },
+                        legend: { position: 'bottom' }
+                    },
+                    scales: {
+                        r: { beginAtZero: true, suggestedMax: 50 }
+                    }
+                }
+            });
+
+            // Gap details panel
+            var detailsEl = document.getElementById('gap-details');
+            detailsEl.innerHTML = '';
+
+            // Overall score badge
+            var scoreBadge = document.createElement('div');
+            scoreBadge.className = 'score-badge';
+            var scoreClass = gapResult.overallScore >= 70 ? 'severity-ok' : (gapResult.overallScore >= 40 ? 'severity-warning' : 'severity-critical');
+            scoreBadge.classList.add(scoreClass);
+            scoreBadge.textContent = gapResult.overallScore + '점';
+            detailsEl.appendChild(scoreBadge);
+
+            // Gap items
+            gapResult.gaps.forEach(function(gap) {
+                var item = document.createElement('div');
+                item.className = 'gap-item';
+
+                var left = document.createElement('span');
+                left.textContent = gap.stage;
+
+                var right = document.createElement('span');
+                right.className = 'severity-' + gap.severity;
+                var sign = gap.deficit > 0 ? '-' : '+';
+                right.textContent = sign + Math.abs(gap.deficit).toFixed(1) + '%';
+
+                item.appendChild(left);
+                item.appendChild(right);
+                detailsEl.appendChild(item);
+
+                // Recommendation text
+                var rec = document.createElement('div');
+                rec.style.fontSize = '0.8rem';
+                rec.style.color = '#64748b';
+                rec.style.padding = '0 12px 4px';
+                rec.textContent = gap.recommendation;
+                detailsEl.appendChild(rec);
+            });
+        }
+
+        // === 4.4 Render Content Table ===
+        var _tableSortKey = '';
+        var _tableSortAsc = true;
+        var _allClassifiedContents = []; // 전체 콘텐츠 참조 저장
+
+        // === Funnel Definitions Data ===
+        var FUNNEL_DEFINITIONS = {
+            '인지': {
+                audience: '우리 제품을 전혀 모르는 잠재 고객',
+                description: '제품 언급 없이, 잠재 고객이 검색할 만한 키워드로 좋은 정보를 제공하는 콘텐츠. 마케팅 용어, 업계 트렌드, 일반 교육 등 완전한 정보성으로 구성하여 웹사이트 유입과 신뢰를 만드는 것이 목적.'
+            },
+            '고려': {
+                audience: '막연한 불편함을 느끼지만 아직 솔루션이 필요한지 모르는 사람',
+                description: '일상에서 겪는 문제를 구체적으로 정의하고, CRM/CDP/MMP 같은 솔루션 카테고리의 필요성을 확신시키는 콘텐츠. "이런 문제가 있다면 이런 솔루션이 필요하다"는 인식까지 이끄는 것이 핵심.'
+            },
+            '탐색': {
+                audience: '솔루션이 필요하다는 확신을 갖고, 어떤 서비스를 선택할지 검토하는 사람',
+                description: '디파이너리가 고객의 상황에 맞는지 판단할 수 있도록 돕는 콘텐츠. 제품 기능, AI 에이전트, 경쟁사 비교, FAQ, 체크리스트 등 객관적 정보를 제공하여 올바른 선택을 돕는 것이 목적.'
+            },
+            '전환': {
+                audience: '서비스 검토를 마치고 최종 구매 결정을 앞둔 의사결정자',
+                description: '구매 결정에 대한 확신을 강화하고 결정 장벽을 제거하는 콘텐츠. 고객 사례, ROI 증명, 세미나/웨비나, 프로모션 등 실제 성과와 안전장치를 보여주어 더 이상 망설일 이유가 없게 만드는 것이 핵심.'
+            },
+            '유지': {
+                audience: '이미 디파이너리를 사용 중인 기존 고객',
+                description: '이탈을 방지하고 제품에 대한 관심을 유지하는 콘텐츠. 업데이트 안내, 활용 팁, 캠페인 운영 노하우 등 기존 고객의 성과 극대화를 돕고, 내적 친밀감을 강화하는 것이 목적.'
+            }
+        };
+
+        // === Render Funnel Definitions ===
+        function renderFunnelDefinitions() {
+            var grid = document.getElementById('funnel-def-grid');
+            grid.innerHTML = '';
+            FUNNEL_STAGES.forEach(function(stage) {
+                var def = FUNNEL_DEFINITIONS[stage];
+                var item = document.createElement('div');
+                item.className = 'funnel-def-item';
+                item.setAttribute('data-stage', stage);
+
+                var stageEl = document.createElement('div');
+                stageEl.className = 'def-stage';
+                stageEl.textContent = stage;
+
+                var audienceEl = document.createElement('div');
+                audienceEl.className = 'def-audience';
+                audienceEl.textContent = def.audience;
+
+                var descEl = document.createElement('div');
+                descEl.className = 'def-desc';
+                descEl.textContent = def.description;
+
+                item.appendChild(stageEl);
+                item.appendChild(audienceEl);
+                item.appendChild(descEl);
+                grid.appendChild(item);
+            });
+        }
+
+        function renderContentTable(contents, filter) {
+            _allClassifiedContents = contents;
+            var tbody = document.querySelector('#content-table tbody');
+            tbody.innerHTML = '';
+
+            var filtered = contents;
+            if (filter) {
+                filtered = contents.filter(function(c) { return c.funnelStage === filter; });
+            }
+
+            // Sort if a sort key is set
+            if (_tableSortKey) {
+                var key = _tableSortKey;
+                var asc = _tableSortAsc;
+                filtered = filtered.slice().sort(function(a, b) {
+                    var va = a[key], vb = b[key];
+                    if (typeof va === 'string') {
+                        return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+                    }
+                    return asc ? va - vb : vb - va;
+                });
+            }
+
+            filtered.forEach(function(c) {
+                var tr = document.createElement('tr');
+
+                var tdTitle = document.createElement('td');
+                tdTitle.textContent = c.title;
+
+                var tdStage = document.createElement('td');
+                var badge = document.createElement('span');
+                badge.className = 'funnel-badge ' + getStageBadgeClass(c.funnelStage);
+                badge.textContent = c.funnelStage;
+                tdStage.appendChild(badge);
+
+                var tdViews = document.createElement('td');
+                tdViews.textContent = c.totalViews.toLocaleString();
+
+                var tdVisitors = document.createElement('td');
+                tdVisitors.textContent = c.totalVisitors.toLocaleString();
+
+                var tdEngagement = document.createElement('td');
+                tdEngagement.textContent = (c.engagementRate * 100).toFixed(1) + '%';
+
+                var tdScroll = document.createElement('td');
+                tdScroll.textContent = c.avgScrollDepth.toFixed(1) + '%';
+
+                tr.appendChild(tdTitle);
+                tr.appendChild(tdStage);
+                tr.appendChild(tdViews);
+                tr.appendChild(tdVisitors);
+                tr.appendChild(tdEngagement);
+                tr.appendChild(tdScroll);
+                tbody.appendChild(tr);
+            });
+
+            // Table controls: filter tabs + count
+            var controls = document.getElementById('table-controls');
+            controls.innerHTML = '';
+
+            // Filter tabs
+            var tabsDiv = document.createElement('div');
+            tabsDiv.className = 'filter-tabs';
+
+            // "전체" tab
+            var allTab = document.createElement('button');
+            allTab.className = 'filter-tab' + (!filter ? ' active' : '');
+            allTab.setAttribute('data-stage', '전체');
+            allTab.innerHTML = '전체 <span class="filter-count">' + contents.length + '</span>';
+            allTab.addEventListener('click', function() {
+                _tableSortKey = '';
+                _tableSortAsc = true;
+                renderContentTable(contents, null);
+                // Reset card highlights
+                document.querySelectorAll('.summary-card').forEach(function(c) { c.classList.remove('active'); });
+            });
+            tabsDiv.appendChild(allTab);
+
+            // Per-stage tabs
+            FUNNEL_STAGES.forEach(function(stage) {
+                var count = contents.filter(function(c) { return c.funnelStage === stage; }).length;
+                var tab = document.createElement('button');
+                tab.className = 'filter-tab' + (filter === stage ? ' active' : '');
+                tab.setAttribute('data-stage', stage);
+                tab.innerHTML = stage + ' <span class="filter-count">' + count + '</span>';
+                tab.addEventListener('click', function() {
+                    if (filter === stage) {
+                        // Toggle off
+                        renderContentTable(contents, null);
+                        document.querySelectorAll('.summary-card').forEach(function(c) { c.classList.remove('active'); });
+                    } else {
+                        renderContentTable(contents, stage);
+                        // Highlight matching card
+                        document.querySelectorAll('.summary-card').forEach(function(c) { c.classList.remove('active'); });
+                        var targetCard = document.querySelector('.summary-card[data-stage="' + stage + '"]');
+                        if (targetCard) targetCard.classList.add('active');
+                    }
+                });
+                tabsDiv.appendChild(tab);
+            });
+
+            controls.appendChild(tabsDiv);
+
+            // Result count label
+            var countLabel = document.createElement('div');
+            countLabel.style.fontSize = '0.84rem';
+            countLabel.style.color = '#64748b';
+            countLabel.style.marginTop = '4px';
+            countLabel.textContent = filtered.length + '개 콘텐츠 표시 중';
+            controls.appendChild(countLabel);
+
+            // Column header sort handlers
+            var ths = document.querySelectorAll('#content-table thead th');
+            var sortKeys = ['title', 'funnelStage', 'totalViews', 'totalVisitors', 'engagementRate', 'avgScrollDepth'];
+            ths.forEach(function(th, idx) {
+                th.onclick = function() {
+                    var key = sortKeys[idx];
+                    if (_tableSortKey === key) {
+                        _tableSortAsc = !_tableSortAsc;
+                    } else {
+                        _tableSortKey = key;
+                        _tableSortAsc = true;
+                    }
+                    renderContentTable(contents, filter);
+                };
+            });
+        }
+
+        // === 4.5 Render Performance Chart ===
+        function renderPerformanceChart(summary) {
+            if (window.perfChart) {
+                window.perfChart.destroy();
+            }
+            var ctx = document.getElementById('performanceChart').getContext('2d');
+
+            var avgViewsScaled = FUNNEL_STAGES.map(function(s) { return Math.round(summary[s].avgViews / 100 * 10) / 10; });
+            var avgScrollDepth = FUNNEL_STAGES.map(function(s) { return Math.round(summary[s].avgScrollDepth * 10) / 10; });
+            var avgEngagement = FUNNEL_STAGES.map(function(s) { return Math.round(summary[s].avgEngagement * 100 * 10) / 10; });
+
+            window.perfChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: FUNNEL_STAGES,
+                    datasets: [
+                        {
+                            label: '평균 조회수 (÷100)',
+                            data: avgViewsScaled,
+                            backgroundColor: 'rgba(49,130,246,0.6)',
+                            borderRadius: 4
+                        },
+                        {
+                            label: '평균 스크롤 깊이 (%)',
+                            data: avgScrollDepth,
+                            backgroundColor: 'rgba(49,130,246,0.35)',
+                            borderRadius: 4
+                        },
+                        {
+                            label: '평균 참여도 (×100)',
+                            data: avgEngagement,
+                            backgroundColor: 'rgba(49,130,246,0.15)',
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: { display: true, text: '퍼널별 성과 비교', font: { size: 14, weight: 'bold' } },
+                        legend: { position: 'bottom' }
+                    },
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        // === 6.1 Funnel Filtering ===
+        function setupFunnelFiltering(classifiedContents) {
+            // Card click filtering
+            var cards = document.querySelectorAll('.summary-card');
+            cards.forEach(function(card) {
+                card.addEventListener('click', function() {
+                    var stage = card.getAttribute('data-stage');
+                    // Toggle: if already active, remove filter
+                    var isActive = card.classList.contains('active');
+                    cards.forEach(function(c) { c.classList.remove('active'); });
+                    if (!isActive) {
+                        card.classList.add('active');
+                        renderContentTable(classifiedContents, stage);
+                    } else {
+                        renderContentTable(classifiedContents, null);
+                    }
+                });
+            });
+
+            // Bar chart click filtering
+            if (window.funnelChart) {
+                document.getElementById('funnelBarChart').onclick = function(evt) {
+                    var points = window.funnelChart.getElementsAtEventForMode(evt, 'nearest', { intersect: true }, true);
+                    if (points.length > 0) {
+                        var stage = FUNNEL_STAGES[points[0].index];
+                        renderContentTable(classifiedContents, stage);
+                        // Highlight the corresponding card
+                        cards.forEach(function(c) { c.classList.remove('active'); });
+                        var targetCard = document.querySelector('.summary-card[data-stage="' + stage + '"]');
+                        if (targetCard) targetCard.classList.add('active');
+                    }
+                };
+            }
+        }
+
+        // === 6.2 Initial Load Flow ===
+        function initDashboard(rawData) {
+            // 1. Classify all contents
+            var classified = classifyAllContents(rawData);
+            // 2. Build funnel summary
+            var summary = buildFunnelSummary(classified);
+            // 3. Run gap analysis
+            var gapResult = analyzeGaps(classified);
+            // 4. Render all components
+            renderSummaryCards(summary);
+            renderFunnelDefinitions();
+            renderFunnelBarChart(summary);
+            renderGapAnalysis(gapResult);
+            renderContentTable(classified, null);
+            renderPerformanceChart(summary);
+            // 5. Setup filtering
+            setupFunnelFiltering(classified);
+        }
+
+        // === Toast Utility ===
+        function showToast(message, type) {
+            var container = document.getElementById('toast-container');
+            var toast = document.createElement('div');
+            toast.className = 'toast';
+            if (type === 'error') {
+                toast.classList.add('error');
+            } else if (type === 'success') {
+                toast.classList.add('success');
+            }
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(function () {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 3000);
+        }
+
+        // === Excel Parser ===
+        async function parseExcelFile(file) {
+            var COLUMN_MAP = {
+                '게시물 제목': 'title',
+                '게시일': 'publishDate',
+                '총 조회수': 'totalViews',
+                '총 방문자수': 'totalVisitors',
+                '좋아요': 'likes',
+                '댓글': 'comments',
+                '공유 횟수': 'shares',
+                '총 세션수': 'totalSessions',
+                '평균 스크롤 깊이(%)': 'avgScrollDepth',
+                '참여도(%)': 'engagementRate'
+            };
+
+            var NUMERIC_FIELDS = [
+                'totalViews', 'totalVisitors', 'likes', 'comments',
+                'shares', 'totalSessions', 'avgScrollDepth', 'engagementRate'
+            ];
+
+            return new Promise(function (resolve, reject) {
+                var reader = new FileReader();
+
+                reader.onload = function (e) {
+                    try {
+                        var data = new Uint8Array(e.target.result);
+                        var workbook = XLSX.read(data, { type: 'array' });
+                        var firstSheetName = workbook.SheetNames[0];
+                        var worksheet = workbook.Sheets[firstSheetName];
+                        var jsonRows = XLSX.utils.sheet_to_json(worksheet);
+
+                        var rows = jsonRows.map(function (row) {
+                            var mapped = {};
+                            Object.keys(row).forEach(function (key) {
+                                var trimmedKey = key.trim();
+                                var englishKey = COLUMN_MAP[trimmedKey];
+                                if (englishKey) {
+                                    mapped[englishKey] = row[key];
+                                }
+                            });
+                            // Normalize numeric fields
+                            NUMERIC_FIELDS.forEach(function (field) {
+                                var val = parseFloat(mapped[field]);
+                                mapped[field] = isNaN(val) ? 0 : val;
+                            });
+                            // Default title and publishDate to empty string if missing
+                            mapped.title = mapped.title || '';
+                            mapped.publishDate = mapped.publishDate || '';
+                            return mapped;
+                        });
+
+                        // Filter out rows with empty titles
+                        rows = rows.filter(function (r) {
+                            return r.title.trim() !== '';
+                        });
+
+                        resolve(rows);
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+
+                reader.onerror = function () {
+                    reject(new Error('파일을 읽는 중 오류가 발생했습니다.'));
+                };
+
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        // === DOMContentLoaded: Initial Load ===
+        document.addEventListener('DOMContentLoaded', function() {
+            var embeddedData = getEmbeddedContentData();
+            initDashboard(embeddedData);
+        });
+    </script>
+
+</body>
+</html>
