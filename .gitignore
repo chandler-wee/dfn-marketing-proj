@@ -7,6 +7,17 @@ Thumbs.db
 !.kiro/settings/mcp.json
 !.github/slack-config.json
 
+# 원본 PDF 파일 (용량이 크므로 Git에서 제외, 변환된 .md만 커밋)
+*.pdf
+
+# 변환 테스트 임시 폴더
+comparison-test/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
 # 대용량 데이터 (필요시 주석 해제)
 # data/*.csv
 
